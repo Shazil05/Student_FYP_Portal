@@ -1,45 +1,69 @@
 package fyp_portal.controller;
 
 import fyp_portal.database.Database;
+import java.util.List;
+import java.util.Map;
 
-/**
- * Controller for coordinator-specific tasks.
- */
 public class CoordinatorController {
     private final Database db = new Database();
 
-    /**
-     * Monitor overall activity across the portal.
-     */
-    public void monitorOverallActivity() {
-        System.out.println("\n--- System Activity Monitor ---");
+    public void viewAllGroups() {
+        System.out.println("-------------------------------------------------------");
+        System.out.println("Group ID | Members          | Supervisor | Project");
+        System.out.println("-------------------------------------------------------");
+        
+        String sql = "SELECT g.group_id, " +
+                     "(SELECT GROUP_CONCAT(user_id SEPARATOR ', ') FROM users WHERE group_id = g.group_id AND role='STUDENT') AS members, " +
+                     "s.name AS supervisor_name, " +
+                     "p.title AS project_title " +
+                     "FROM groups g " +
+                     "LEFT JOIN users s ON g.supervisor_id = s.user_id AND s.role = 'SUPERVISOR' " +
+                     "LEFT JOIN projects p ON g.group_id = p.group_id";
 
-        // Count totals
-        int studentCount = (int) db.executeQuery("SELECT COUNT(*) as count FROM Users WHERE role = 'STUDENT'").get(0)
-                .get("count");
-        int groupCount = (int) db.executeQuery("SELECT COUNT(*) as count FROM Groups").get(0).get("count");
-        int projectCount = (int) db.executeQuery("SELECT COUNT(*) as count FROM Projects").get(0).get("count");
-        int requestCount = (int) db.executeQuery("SELECT COUNT(*) as count FROM SupervisionRequests").get(0)
-                .get("count");
+        List<Map<String, Object>> results = db.executeQuery(sql);
+        
+        for (Map<String, Object> row : results) {
+            String groupId = String.valueOf(row.get("group_id"));
+            String members = (String) row.get("members");
+            String supervisor = (String) row.get("supervisor_name");
+            String project = (String) row.get("project_title");
 
-        System.out.println("Total Students: " + studentCount);
-        System.out.println("Total Groups: " + groupCount);
-        System.out.println("Total Projects: " + projectCount);
-        System.out.println("Total Supervision Requests: " + requestCount);
+            if (supervisor == null) supervisor = "None";
+            if (project == null) project = "None";
+            if (members == null) members = "None";
 
-        System.out.println("\nCoordinator access verified. Detailed analytics scheduled for Sprint 2.");
+            System.out.printf("%-8s | %-16s | %-10s | %s\n", groupId, members, supervisor, project);
+        }
+        System.out.println("-------------------------------------------------------");
     }
 
-    /**
-     * Post a global announcement.
-     */
-    public void postAnnouncement(String message, String coordinatorId) {
-        String sql = "INSERT INTO Announcements (message, posted_by) VALUES (?, ?)";
-        int result = db.executeUpdate(sql, message, coordinatorId);
+    public void viewSupervisorAvailability() {
+        System.out.println("Supervisor ID | Name         | Max Slots | Current Slots");
+        
+        String sql = "SELECT s.user_id, s.name, sa.max_slots, sa.current_slots " +
+                     "FROM users s " +
+                     "JOIN supervisor_availability sa ON s.user_id = sa.supervisor_id " +
+                     "WHERE s.role = 'SUPERVISOR'";
+
+        List<Map<String, Object>> results = db.executeQuery(sql);
+        
+        for (Map<String, Object> row : results) {
+            String supervisorId = (String) row.get("user_id");
+            String name = (String) row.get("name");
+            int maxSlots = (int) row.get("max_slots");
+            int currentSlots = (int) row.get("current_slots");
+
+            System.out.printf("%-13s | %-12s | %-9d | %d\n", supervisorId, name, maxSlots, currentSlots);
+        }
+    }
+
+    public void broadcastAnnouncement(String coordinatorId, String message) {
+        String sql = "INSERT INTO Announcements (posted_by, message) VALUES (?, ?)";
+        int result = db.executeUpdate(sql, coordinatorId, message);
         if (result != -1) {
-            System.out.println("Announcement posted successfully.");
+            System.out.println("Announcement broadcast successfully.");
         } else {
-            System.out.println("Failed to post announcement.");
+            System.out.println("Failed to broadcast announcement.");
         }
     }
 }

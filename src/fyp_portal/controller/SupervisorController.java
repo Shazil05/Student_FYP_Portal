@@ -4,16 +4,9 @@ import fyp_portal.database.Database;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Controller for managing supervisor workflows.
- */
 public class SupervisorController {
     private final Database db = new Database();
 
-    /**
-     * Shows pending supervision requests for a supervisor.
-     * US4 Requirement.
-     */
     public void viewPendingRequests(String supervisorId) {
         String sql = "SELECT sr.req_id, sr.group_id, sr.status, " +
                 "GROUP_CONCAT(u.name SEPARATOR ', ') as students " +
@@ -35,11 +28,7 @@ public class SupervisorController {
         }
     }
 
-    /**
-     * Handles the accept/reject workflow.
-     */
     public void acceptRejectSupervisionRequest(int requestId, String decision) {
-        // First, check if request exists
         String checkSql = "SELECT group_id FROM SupervisionRequests WHERE req_id = ?";
         List<Map<String, Object>> req = db.executeQuery(checkSql, requestId);
 
@@ -50,14 +39,29 @@ public class SupervisorController {
 
         int groupId = (int) req.get(0).get("group_id");
 
-        // Update request status
+        if (decision.equalsIgnoreCase("ACCEPTED")) {
+            String supervisorIdSql = "SELECT supervisor_id FROM SupervisionRequests WHERE req_id = ?";
+            String supId = (String) db.executeQuery(supervisorIdSql, requestId).get(0).get("supervisor_id");
+            
+            String slotCheckSql = "SELECT max_slots, current_slots FROM supervisor_availability WHERE supervisor_id = ?";
+            List<Map<String, Object>> slotResults = db.executeQuery(slotCheckSql, supId);
+            if (!slotResults.isEmpty()) {
+                int maxSlots = (int) slotResults.get(0).get("max_slots");
+                int currentSlots = (int) slotResults.get(0).get("current_slots");
+                if (currentSlots >= maxSlots) {
+                    System.out.println("Slot limit reached. Cannot accept more groups.");
+                    return;
+                }
+                db.executeUpdate("UPDATE supervisor_availability SET current_slots = current_slots + 1 WHERE supervisor_id = ?", supId);
+            }
+        }
+
         String updateSql = "UPDATE SupervisionRequests SET status = ? WHERE req_id = ?";
         int result = db.executeUpdate(updateSql, decision.toUpperCase(), requestId);
 
         if (result != -1) {
             System.out.println("Request " + requestId + " has been " + decision + ".");
             if (decision.equalsIgnoreCase("ACCEPTED")) {
-                // Assign supervisor to groups and projects
                 String supervisorIdSql = "SELECT supervisor_id FROM SupervisionRequests WHERE req_id = ?";
                 String supId = (String) db.executeQuery(supervisorIdSql, requestId).get(0).get("supervisor_id");
 
@@ -67,25 +71,30 @@ public class SupervisorController {
         }
     }
 
-    public void postAvailability(String supervisorId, String slots) {
-        String sql = "UPDATE Users SET availability = ? WHERE user_id = ?";
-        db.executeUpdate(sql, slots, supervisorId);
-        System.out.println("Availability updated.");
+    public void postAvailability(String supervisorId, int maxSlots) {
+        String sql = "INSERT INTO supervisor_availability (supervisor_id, max_slots, current_slots) " +
+                     "VALUES (?, ?, 0) ON DUPLICATE KEY UPDATE max_slots = ?";
+        db.executeUpdate(sql, supervisorId, maxSlots, maxSlots);
+        System.out.println("Availability updated. You can now accept up to " + maxSlots + " student groups.");
     }
 
-    public void trackPerformance(int groupId) {
-        System.out.println("Loading performance metrics for Group " + groupId + "...");
-        System.out.println("This feature belongs to a future sprint. Should we schedule it for Sprint 2?");
+    public void addFeedback(int docId, String feedbackText) {
+        String sql = "UPDATE documents SET supervisor_feedback = ? WHERE doc_id = ?";
+        int result = db.executeUpdate(sql, feedbackText, docId);
+        if (result != -1) {
+            System.out.println("Feedback saved for document " + docId + ".");
+        } else {
+            System.out.println("Failed to save feedback.");
+        }
     }
 
-    public void reviewDocuments(int docId, String feedback) {
-        System.out.println("Feedback for Document " + docId + ": " + feedback);
-        System.out.println("Review saved.");
-    }
-
-    public void manageDeadlines(int projectId, String date) {
-        String sql = "UPDATE Projects SET deadline = ? WHERE project_id = ?";
-        db.executeUpdate(sql, date, projectId);
-        System.out.println("Deadline updated for project " + projectId);
+    public void setDeadline(String supervisorId, String groupId, String title, String dueDate) {
+        String sql = "INSERT INTO deadlines (supervisor_id, group_id, title, due_date) VALUES (?, ?, ?, ?)";
+        int result = db.executeInsert(sql, supervisorId, groupId, title, dueDate);
+        if (result != -1) {
+            System.out.println("Deadline '" + title + "' set for Group " + groupId + " due " + dueDate + ".");
+        } else {
+            System.out.println("Failed to set deadline.");
+        }
     }
 }
