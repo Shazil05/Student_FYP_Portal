@@ -1,0 +1,7 @@
+/bin/
+# Other common Java ignores:
+*.class
+*.jar
+*.war
+*.ear
+.DS_Store
