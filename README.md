@@ -134,3 +134,63 @@ Expected: deadlines sorted by date, announcements shown newest-first, comment ap
 - If `User ID already exists` appears during demo user creation, pick another ID (e.g., `S779`).
 
 - If compiling in PowerShell, use `;` in classpath. In Linux/WSL use `:` instead.
+
+## 6) Prompt for an AI Agent (Full Auto: Clone -> Build -> UI Launch)
+
+Copy-paste this prompt into your AI coding agent system:
+
+```text
+You are an autonomous setup agent. Execute the full setup and run for Orthanc FYP Portal on Windows PowerShell.
+
+Goal:
+1) Clone the repo
+2) Compile the project
+3) Initialize database with seed data
+4) Run a quick terminal demo validation
+5) Launch the desktop UI app
+
+Repository:
+https://github.com/Shazil05/Student_FYP_Portal
+
+Workspace target:
+C:\Users\hkals\Desktop\UNI-sem5\os-ass2\fyp-work
+
+Requirements:
+- Java JDK 17+ must be available
+- MySQL must be running at localhost:3306
+- MySQL root user expected as root with empty password unless configured otherwise
+
+Steps to execute:
+1. Create/open workspace folder and clone:
+   - mkdir -Force "C:\Users\hkals\Desktop\UNI-sem5\os-ass2\fyp-work"
+   - cd "C:\Users\hkals\Desktop\UNI-sem5\os-ass2\fyp-work"
+   - git clone https://github.com/Shazil05/Student_FYP_Portal
+   - cd Student_FYP_Portal
+
+2. Compile all Java source files:
+   - $cp = "lib/mysql-connector-j-9.5.0.jar"
+   - $src = Get-ChildItem -Recurse -Path src -Filter *.java | ForEach-Object { $_.FullName }
+   - New-Item -ItemType Directory -Path bin -Force | Out-Null
+   - javac -cp $cp -d bin $src
+
+3. Initialize DB/schema/seed data:
+   - java -cp "bin;lib/mysql-connector-j-9.5.0.jar" fyp_portal.database.DatabaseInit
+
+4. Run terminal demo and save output:
+   - java -cp "bin;lib/mysql-connector-j-9.5.0.jar" fyp_portal.DemoTerminalRunner | Tee-Object -FilePath "../Sprint3_Terminal_Demo_Output.txt"
+
+5. Launch desktop UI:
+   - java -cp "bin;lib/mysql-connector-j-9.5.0.jar" fyp_portal.ui.PortalUI
+
+Success criteria:
+- Compile exits with code 0
+- Database init finishes without fatal errors
+- Demo runner prints coordinator/supervisor/student sections
+- UI window opens
+
+If any step fails:
+- Print exact failing command and error
+- Attempt one automatic fix
+- Re-run failed step
+- If still failing, stop and report actionable next step
+```
