@@ -22,6 +22,10 @@ public class StudentMenuView {
         System.out.println("3. View Project Details");
         System.out.println("4. Upload Document");
         System.out.println("5. Send Supervision Request");
+        System.out.println("6. View Deadlines");
+        System.out.println("7. View Announcements");
+        System.out.println("8. Post Project Comment");
+        System.out.println("9. View Project Discussion");
         System.out.println("0. Exit");
         System.out.print("Select: ");
 
@@ -47,8 +51,11 @@ public class StudentMenuView {
                 studentController.searchProjects(query);
                 break;
             case 3:
-                System.out.print("Enter your Group ID: ");
-                int groupId3 = Integer.parseInt(scanner.nextLine());
+                Integer groupId3 = studentController.getGroupIdForStudent(userId);
+                if (groupId3 == null) {
+                    System.out.println("No group assigned yet.");
+                    break;
+                }
                 studentController.viewProjectDetails(groupId3);
                 
                 System.out.print("View Document Feedback? (Y/N): ");
@@ -58,8 +65,11 @@ public class StudentMenuView {
                 }
                 break;
             case 4:
-                System.out.print("Enter Group ID: ");
-                int groupId4 = Integer.parseInt(scanner.nextLine());
+                Integer groupId4 = studentController.getGroupIdForStudent(userId);
+                if (groupId4 == null) {
+                    System.out.println("No group assigned yet.");
+                    break;
+                }
                 System.out.print("Enter Document Title: ");
                 String title = scanner.nextLine();
                 System.out.print("Enter file path: ");
@@ -67,11 +77,43 @@ public class StudentMenuView {
                 studentController.uploadDocument(groupId4, title, path);
                 break;
             case 5:
-                System.out.print("Enter Group ID: ");
-                int gid = Integer.parseInt(scanner.nextLine());
+                Integer gid = studentController.getGroupIdForStudent(userId);
+                if (gid == null) {
+                    System.out.println("No group assigned yet.");
+                    break;
+                }
                 System.out.print("Enter Supervisor ID: ");
                 String supId = scanner.nextLine();
                 studentController.sendSupervisionRequest(gid, supId);
+                break;
+            case 6:
+                Integer groupId6 = studentController.getGroupIdForStudent(userId);
+                if (groupId6 == null) {
+                    System.out.println("No group assigned yet.");
+                    break;
+                }
+                studentController.viewMyDeadlines(groupId6);
+                break;
+            case 7:
+                studentController.viewAnnouncements();
+                break;
+            case 8:
+                Integer groupId8 = studentController.getGroupIdForStudent(userId);
+                if (groupId8 == null) {
+                    System.out.println("No group assigned yet.");
+                    break;
+                }
+                System.out.print("Enter comment: ");
+                String comment = scanner.nextLine();
+                studentController.addProjectComment(userId, groupId8, comment);
+                break;
+            case 9:
+                Integer groupId9 = studentController.getGroupIdForStudent(userId);
+                if (groupId9 == null) {
+                    System.out.println("No group assigned yet.");
+                    break;
+                }
+                studentController.viewProjectComments(groupId9);
                 break;
             case 0:
                 return false;

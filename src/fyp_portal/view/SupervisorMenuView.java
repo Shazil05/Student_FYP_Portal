@@ -20,6 +20,9 @@ public class SupervisorMenuView {
         System.out.println("4. Review Document");
         System.out.println("5. Manage Deadlines");
         System.out.println("6. View Pending Requests");
+        System.out.println("7. View Group Documents");
+        System.out.println("8. Post Project Comment");
+        System.out.println("9. View Project Discussion");
         System.out.println("0. Exit");
         System.out.print("Select: ");
 
@@ -46,7 +49,7 @@ public class SupervisorMenuView {
             case 3:
                 System.out.print("Enter Group ID: ");
                 int gid = Integer.parseInt(scanner.nextLine());
-                System.out.println("Loading performance metrics for Group " + gid + "...");
+                supervisorController.trackPerformance(gid, userId);
                 break;
             case 4:
                 showReviewDocumentMenu();
@@ -62,6 +65,23 @@ public class SupervisorMenuView {
                 break;
             case 6:
                 supervisorController.viewPendingRequests(userId);
+                break;
+            case 7:
+                System.out.print("Enter Group ID: ");
+                int groupId = Integer.parseInt(scanner.nextLine());
+                supervisorController.viewGroupDocuments(userId, groupId);
+                break;
+            case 8:
+                System.out.print("Enter Group ID: ");
+                int g8 = Integer.parseInt(scanner.nextLine());
+                System.out.print("Enter comment: ");
+                String c8 = scanner.nextLine();
+                supervisorController.addProjectComment(userId, g8, c8);
+                break;
+            case 9:
+                System.out.print("Enter Group ID: ");
+                int g9 = Integer.parseInt(scanner.nextLine());
+                supervisorController.viewProjectComments(g9, userId);
                 break;
             case 0:
                 return false;

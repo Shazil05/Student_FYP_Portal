@@ -12,7 +12,7 @@ import java.util.Map;
  */
 public class Database {
     // DATABASE CONNECTION CREDENTIALS - Centralized for easy modification
-    private static final String URL = "jdbc:mysql://localhost:3306/student_fyp_db";
+    private static final String URL = "jdbc:mysql://localhost:3306/orthanc_db";
     private static final String USER = "root";
     private static final String PASSWORD = ""; // Update with your MySQL password
     private static final String DRIVER = "com.mysql.cj.jdbc.Driver";

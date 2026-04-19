@@ -17,6 +17,10 @@ public class CoordinatorMenuView {
         System.out.println("1. View All Groups & Projects");
         System.out.println("2. View All Supervisors & Availability");
         System.out.println("3. Broadcast Announcement");
+        System.out.println("4. View Announcement Log");
+        System.out.println("5. List All Users");
+        System.out.println("6. Create User");
+        System.out.println("7. Reset User Password");
         System.out.println("0. Exit");
         System.out.print("Select: ");
 
@@ -40,6 +44,32 @@ public class CoordinatorMenuView {
                 System.out.print("Enter announcement message text: ");
                 String msg = scanner.nextLine();
                 coordinatorController.broadcastAnnouncement(userId, msg);
+                break;
+            case 4:
+                coordinatorController.viewAllAnnouncements();
+                break;
+            case 5:
+                coordinatorController.listAllUsers();
+                break;
+            case 6:
+                System.out.print("Enter new user id: ");
+                String newId = scanner.nextLine();
+                System.out.print("Enter password: ");
+                String pass = scanner.nextLine();
+                System.out.print("Enter full name: ");
+                String name = scanner.nextLine();
+                System.out.print("Enter email: ");
+                String email = scanner.nextLine();
+                System.out.print("Enter role (STUDENT/SUPERVISOR/COORDINATOR): ");
+                String role = scanner.nextLine();
+                coordinatorController.createUser(newId, pass, name, email, role);
+                break;
+            case 7:
+                System.out.print("Enter user id: ");
+                String uid = scanner.nextLine();
+                System.out.print("Enter new password: ");
+                String np = scanner.nextLine();
+                coordinatorController.resetUserPassword(uid, np);
                 break;
             case 0:
                 return false;
