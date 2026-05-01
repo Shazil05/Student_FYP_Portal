@@ -402,6 +402,16 @@ public class PortalUI extends JFrame {
         return null;
     }
 
+    private Integer getOrCreateProjectForGroup(int groupId) {
+        Integer pid = getProjectIdForGroup(groupId);
+        if (pid != null) return pid;
+        // No project yet — create a placeholder so comments work
+        int newId = db.executeInsert(
+                "INSERT INTO projects (title, group_id) VALUES (?, ?)",
+                "FYP Project - Group " + groupId, groupId);
+        return newId != -1 ? newId : null;
+    }
+
     private boolean isSupervisorAssigned(int groupId) {
         String sql = "SELECT group_id FROM groups WHERE group_id = ? AND supervisor_id = ?";
         List<Map<String, Object>> rows = db.executeQuery(sql, groupId, currentUserId);
@@ -465,9 +475,9 @@ public class PortalUI extends JFrame {
             return;
         }
 
-        Integer projectId = getProjectIdForGroup(groupId);
+        Integer projectId = getOrCreateProjectForGroup(groupId);
         if (projectId == null) {
-            out.setText("no project found for this group\n");
+            out.setText("could not find or create a project for your group. contact your coordinator.\n");
             return;
         }
 
@@ -489,9 +499,9 @@ public class PortalUI extends JFrame {
             return;
         }
 
-        Integer projectId = getProjectIdForGroup(groupId);
+        Integer projectId = getOrCreateProjectForGroup(groupId);
         if (projectId == null) {
-            out.setText("no project found for this group\n");
+            out.setText("could not find or create a project for your group. contact your coordinator.\n");
             return;
         }
 
@@ -521,29 +531,51 @@ public class PortalUI extends JFrame {
             return;
         }
 
-        String sql = "SELECT p.title, p.supervisor_id, p.deadline FROM projects p WHERE p.group_id = ? LIMIT 1";
-        List<Map<String, Object>> rows = db.executeQuery(sql, groupId);
-
-        if (rows.isEmpty()) {
-            out.setText("no project assigned to your group yet\n");
-            return;
-        }
-
-        Object deadline = rows.get(0).get("deadline");
-        if (deadline == null) {
-            String dSql = "SELECT due_date FROM deadlines WHERE group_id = ? ORDER BY due_date ASC LIMIT 1";
-            List<Map<String, Object>> dRows = db.executeQuery(dSql, groupId);
-            if (!dRows.isEmpty()) {
-                deadline = dRows.get(0).get("due_date");
-            }
-        }
-
         StringBuilder sb = new StringBuilder();
         sb.append("--- project details ---\n");
         sb.append("group id: ").append(groupId).append("\n");
-        sb.append("title: ").append(rows.get(0).get("title")).append("\n");
-        sb.append("supervisor id: ").append(rows.get(0).get("supervisor_id")).append("\n");
-        sb.append("deadline: ").append(deadline == null ? "none" : deadline).append("\n");
+
+        // Group members
+        String memberSql = "SELECT user_id, name FROM users WHERE group_id = ? AND role = 'STUDENT'";
+        List<Map<String, Object>> members = db.executeQuery(memberSql, groupId);
+        if (!members.isEmpty()) {
+            sb.append("members: ");
+            for (int i = 0; i < members.size(); i++) {
+                sb.append(members.get(i).get("name")).append(" (").append(members.get(i).get("user_id")).append(")");
+                if (i < members.size() - 1) sb.append(", ");
+            }
+            sb.append("\n");
+        }
+
+        // Supervisor
+        String supSql = "SELECT s.user_id, s.name FROM groups g LEFT JOIN users s ON g.supervisor_id = s.user_id WHERE g.group_id = ?";
+        List<Map<String, Object>> supRows = db.executeQuery(supSql, groupId);
+        if (!supRows.isEmpty() && supRows.get(0).get("user_id") != null) {
+            sb.append("supervisor: ").append(supRows.get(0).get("name"))
+                    .append(" (").append(supRows.get(0).get("user_id")).append(")\n");
+        } else {
+            sb.append("supervisor: not assigned\n");
+        }
+
+        // Project
+        String sql = "SELECT p.project_id, p.title, p.deadline FROM projects p WHERE p.group_id = ? LIMIT 1";
+        List<Map<String, Object>> rows = db.executeQuery(sql, groupId);
+
+        if (rows.isEmpty()) {
+            sb.append("project: not assigned yet\n");
+        } else {
+            Object deadline = rows.get(0).get("deadline");
+            if (deadline == null) {
+                String dSql = "SELECT due_date FROM deadlines WHERE group_id = ? ORDER BY due_date ASC LIMIT 1";
+                List<Map<String, Object>> dRows = db.executeQuery(dSql, groupId);
+                if (!dRows.isEmpty()) {
+                    deadline = dRows.get(0).get("due_date");
+                }
+            }
+            sb.append("project: ").append(rows.get(0).get("title")).append("\n");
+            sb.append("deadline: ").append(deadline == null ? "none" : deadline).append("\n");
+        }
+
         out.setText(sb.toString());
     }
 
@@ -554,7 +586,11 @@ public class PortalUI extends JFrame {
             return;
         }
 
-        String sql = "SELECT doc_id, title, upload_date, supervisor_feedback FROM documents WHERE group_id = ? ORDER BY upload_date DESC";
+        // Support both old (project_id-based) and new (group_id-based) document rows
+        String sql = "SELECT doc_id, " +
+                "COALESCE(title, name, '(untitled)') AS doc_title, " +
+                "upload_date, supervisor_feedback " +
+                "FROM documents WHERE group_id = ? ORDER BY upload_date DESC";
         List<Map<String, Object>> rows = db.executeQuery(sql, groupId);
 
         StringBuilder sb = new StringBuilder();
@@ -567,7 +603,7 @@ public class PortalUI extends JFrame {
                 Object fb = row.get("supervisor_feedback");
                 String feedback = (fb == null || String.valueOf(fb).trim().isEmpty()) ? "no feedback yet" : String.valueOf(fb);
                 sb.append("doc ").append(row.get("doc_id")).append(" | ")
-                        .append(row.get("title")).append(" | ")
+                        .append(row.get("doc_title")).append(" | ")
                         .append(row.get("upload_date")).append("\n");
                 sb.append("feedback: ").append(feedback).append("\n\n");
             }
@@ -912,30 +948,47 @@ public class PortalUI extends JFrame {
     }
 
     private void acceptRejectSupervisionRequest(JTextArea out) {
-        String reqText = JOptionPane.showInputDialog(this, "enter request id");
-        if (reqText == null || reqText.trim().isEmpty()) {
+        // First: fetch and show all pending requests for this supervisor
+        String listSql = "SELECT sr.req_id, sr.group_id, GROUP_CONCAT(u.name ORDER BY u.user_id SEPARATOR ', ') AS students " +
+                "FROM supervisionrequests sr " +
+                "LEFT JOIN users u ON u.group_id = sr.group_id AND u.role = 'STUDENT' " +
+                "WHERE sr.supervisor_id = ? AND sr.status = 'PENDING' " +
+                "GROUP BY sr.req_id, sr.group_id ORDER BY sr.req_id DESC";
+        List<Map<String, Object>> pending = db.executeQuery(listSql, currentUserId);
+
+        if (pending.isEmpty()) {
+            out.setText("no pending supervision requests\n");
             return;
         }
 
-        int requestId;
-        try {
-            requestId = Integer.parseInt(reqText.trim());
-        } catch (NumberFormatException e) {
-            out.setText("invalid request id\n");
-            return;
+        StringBuilder sb = new StringBuilder("--- pending supervision requests ---\n\n");
+        for (Map<String, Object> row : pending) {
+            sb.append("request #").append(row.get("req_id"))
+                    .append(" | group ").append(row.get("group_id"))
+                    .append(" | students: ").append(row.get("students") == null ? "none" : row.get("students"))
+                    .append("\n");
         }
+        out.setText(sb.toString());
 
-        String decision = JOptionPane.showInputDialog(this, "decision (ACCEPTED/REJECTED)");
-        if (decision == null || decision.trim().isEmpty()) {
-            out.setText("decision is required\n");
-            return;
-        }
+        // Build array of request IDs for the dropdown
+        Object[] reqIds = pending.stream().map(r -> r.get("req_id")).toArray();
+        Object chosenId = JOptionPane.showInputDialog(this,
+                "select request id to act on:",
+                "accept or reject request",
+                JOptionPane.QUESTION_MESSAGE, null, reqIds, reqIds[0]);
+        if (chosenId == null) return;
 
-        String normalized = decision.trim().toUpperCase();
-        if (!("ACCEPTED".equals(normalized) || "REJECTED".equals(normalized))) {
-            out.setText("invalid decision. use ACCEPTED or REJECTED\n");
-            return;
-        }
+        int requestId = ((Number) chosenId).intValue();
+
+        String[] options = {"ACCEPTED", "REJECTED"};
+        int choice = JOptionPane.showOptionDialog(this,
+                "decision for request #" + requestId + "?",
+                "accept or reject",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+                null, options, options[0]);
+        if (choice == JOptionPane.CLOSED_OPTION) return;
+
+        String normalized = options[choice];
 
         String reqSql = "SELECT group_id, supervisor_id FROM supervisionrequests WHERE req_id = ?";
         List<Map<String, Object>> reqRows = db.executeQuery(reqSql, requestId);
@@ -971,7 +1024,7 @@ public class PortalUI extends JFrame {
             db.executeUpdate("UPDATE groups SET supervisor_id = ? WHERE group_id = ?", currentUserId, groupId);
             db.executeUpdate("UPDATE projects SET supervisor_id = ? WHERE group_id = ?", currentUserId, groupId);
         }
-        out.setText("request " + requestId + " marked as " + normalized + "\n");
+        out.setText(sb.toString() + "\nrequest #" + requestId + " marked as " + normalized + "\n");
     }
 
     private void reviewDocument(JTextArea out) {

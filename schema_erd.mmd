@@ -1,0 +1,89 @@
+erDiagram
+    USERS {
+        varchar user_id PK
+        varchar password
+        varchar name
+        varchar email
+        varchar role
+        int group_id FK
+        text availability
+    }
+
+    GROUPS {
+        int group_id PK
+        varchar supervisor_id FK
+    }
+
+    PROJECTS {
+        int project_id PK
+        varchar title
+        int group_id FK
+        varchar supervisor_id FK
+        date deadline
+    }
+
+    DOCUMENTS {
+        int doc_id PK
+        varchar name
+        varchar path
+        text metadata
+        int project_id FK
+        varchar group_id
+        varchar title
+        varchar file_path
+        timestamp upload_date
+        text supervisor_feedback
+    }
+
+    ANNOUNCEMENTS {
+        int ann_id PK
+        int announcement_id
+        varchar posted_by FK
+        varchar coordinator_id
+        text message
+        timestamp created_at
+    }
+
+    SUPERVISIONREQUESTS {
+        int req_id PK
+        int group_id FK
+        varchar supervisor_id FK
+        varchar status
+    }
+
+    COMMENTS {
+        int comment_id PK
+        int project_id FK
+        varchar user_id FK
+        text comment_text
+        timestamp created_at
+    }
+
+    DEADLINES {
+        int deadline_id PK
+        varchar supervisor_id FK
+        varchar group_id FK
+        varchar title
+        date due_date
+    }
+
+    SUPERVISOR_AVAILABILITY {
+        varchar supervisor_id PK
+        int max_slots
+        int current_slots
+    }
+
+    USERS ||--o{ GROUPS : "student group_id"
+    USERS ||--o{ GROUPS : "supervisor_id"
+    GROUPS ||--o{ PROJECTS : has
+    USERS ||--o{ PROJECTS : supervises
+    GROUPS ||--o{ DOCUMENTS : uploads
+    PROJECTS ||--o{ DOCUMENTS : includes
+    USERS ||--o{ ANNOUNCEMENTS : posts
+    GROUPS ||--o{ SUPERVISIONREQUESTS : requests
+    USERS ||--o{ SUPERVISIONREQUESTS : receives
+    PROJECTS ||--o{ COMMENTS : has
+    USERS ||--o{ COMMENTS : writes
+    USERS ||--o{ DEADLINES : sets
+    GROUPS ||--o{ DEADLINES : has
+    USERS ||--|| SUPERVISOR_AVAILABILITY : has
